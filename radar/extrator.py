@@ -8,7 +8,7 @@ Cada contratação: {fornecedor, cnpj, valor, modalidade, objeto, data_diario}.
 """
 import re
 
-RE_VALOR = re.compile(r"R\$\s*([\d.,]+)", re.IGNORECASE)
+RE_VALOR = re.compile(r"R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})", re.IGNORECASE)
 RE_CNPJ = re.compile(r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}")
 RE_MODALIDADE = re.compile(
     r"(dispensa(?: de licitação)?|inexigibilidade|pregão(?: eletrônico| presencial)?"
