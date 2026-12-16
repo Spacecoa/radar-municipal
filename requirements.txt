@@ -1,1 +1,2 @@
 httpx
+colosso-core @ git+https://github.com/Spacecoa/colosso-core.git

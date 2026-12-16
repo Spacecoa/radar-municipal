@@ -1,10 +1,11 @@
-"""Alertas cidadãos: transforma anomalias em texto simples para WhatsApp."""
+"""Alertas cidadãos: transforma anomalias em texto simples para WhatsApp.
+
+Envio via colosso_core.whatsapp (instância própria do radar).
+"""
 import os
 
-import httpx
+from colosso_core.whatsapp import enviar_texto as _enviar
 
-EVOLUTION_URL = os.getenv("EVOLUTION_URL", "http://localhost:8080")
-EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")
 EVOLUTION_INSTANCE = os.getenv("EVOLUTION_INSTANCE", "radar-municipal")
 
 CABECALHO = (
@@ -26,12 +27,4 @@ def resumir(alertas: list[dict], municipio: str) -> str:
 
 
 def enviar(numero: str, texto: str, cliente=None) -> dict:
-    cliente = cliente or httpx
-    r = cliente.post(
-        f"{EVOLUTION_URL}/message/sendText/{EVOLUTION_INSTANCE}",
-        json={"number": numero, "text": texto},
-        headers={"apikey": EVOLUTION_API_KEY},
-        timeout=30,
-    )
-    r.raise_for_status()
-    return r.json()
+    return _enviar(numero, texto, instancia=EVOLUTION_INSTANCE, cliente=cliente)

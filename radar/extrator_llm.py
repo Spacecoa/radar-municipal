@@ -6,17 +6,15 @@ estrutura os blocos que têm CNPJ ou sinal de contratação mas escapam ao regex
 
 Regra de ouro (igual ao Leia por Mim): o LLM só estrutura o que está no texto —
 JSON estrito, campos null quando ausentes, sem inventar.
+LLM via colosso-core.
 """
 import json
-import os
 import re
 
 import httpx
 
+from colosso_core import llm as core_llm
 from radar.extrator import extrair_contratacoes, RE_CNPJ, RE_MODALIDADE, RE_VALOR
-
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:14b-instruct-q4_K_M")
 
 PROMPT = """Você estrutura contratações públicas de diários oficiais municipais.
 Do trecho abaixo, extraia APENAS JSON válido:
@@ -31,12 +29,7 @@ TRECHO:
 
 
 def chamar_llm(trecho: str) -> str:
-    r = httpx.post(f"{OLLAMA_URL}/api/generate",
-                   json={"model": LLM_MODEL, "prompt": PROMPT + trecho,
-                         "stream": False, "format": "json"},
-                   timeout=180)
-    r.raise_for_status()
-    return r.json()["response"]
+    return core_llm.chamar(PROMPT + trecho)
 
 
 def _bloco_ambiguo(trecho: str) -> bool:
