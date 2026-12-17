@@ -1,5 +1,11 @@
 # Radar Municipal
 
+![Licença: AGPL-3.0](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-blue)
+![Python](https://img.shields.io/badge/python-3.11%2B-green)
+
+> 🧭 **Ecossistema COLOSSO** — projeto **2** de 3
+> [Core](https://github.com/Spacecoa/colosso-core) › [Leia por Mim](https://github.com/Spacecoa/leia-por-mim) › **Radar Municipal** › [Trabalho Justo](https://github.com/Spacecoa/trabalho-justo)
+
 **O que é:** um vigia dos gastos da prefeitura. Ele lê o diário oficial do seu
 município todo dia, procura contratações suspeitas (ex.: a mesma empresa ganhando
 vários contratos logo abaixo do valor que exigiria licitação) e manda um alerta
@@ -7,7 +13,8 @@ em linguagem simples no WhatsApp.
 
 **Regra de ouro:** um alerta é uma PERGUNTA, não uma acusação. O radar mostra
 dados públicos e sugere a pergunta que qualquer cidadão pode fazer à prefeitura
-pela Lei de Acesso à Informação.
+pela Lei de Acesso à Informação. Alertas citam empresa e CNPJ, nunca nome de
+pessoa física — detalhes de privacidade em [docs/PRIVACIDADE.md](docs/PRIVACIDADE.md).
 
 **Para quem é:** coletivos, observatórios, jornalistas locais, conselhos
 municipais. Código aberto (AGPL-3.0).
