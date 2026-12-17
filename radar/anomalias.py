@@ -1,15 +1,16 @@
 """Regras de detecção de anomalias em contratações públicas.
 
 ATENÇÃO: anomalia é uma PERGUNTA, não uma acusação. Os limites abaixo seguem a
-Lei 14.133/2021 (licitações): dispensa até R$ 59.614,47 (obras/serviços de
-engenharia: R$ 59.614,47; outros serviços e compras: R$ 26.807,23 em 2026 —
-valores são reajustados anualmente por decreto; manter atualizados).
+Lei 14.133/2021 (licitações), art. 75. Vigentes em 2026 (Decreto 12.807/2025):
+obras e serviços de engenharia até R$ 130.984,20; compras e outros serviços até
+R$ 65.492,11. Valores reajustados anualmente por decreto — ATUALIZAR todo janeiro.
 """
 from collections import defaultdict
 
 # Limites de dispensa de licitação (Lei 14.133/21, art. 75 — atualizar anualmente)
-LIMITE_DISPENSA_OBRAS = 59_614.47
-LIMITE_DISPENSA_GERAL = 26_807.23
+# Vigente em 2026 (Decreto 12.807/2025): obras R$ 130.984,20 | compras/serviços R$ 65.492,11
+LIMITE_DISPENSA_OBRAS = 130_984.20
+LIMITE_DISPENSA_GERAL = 65_492.11
 
 
 def fracionamento(contratacoes: list[dict], janela: float = 0.25) -> list[dict]:

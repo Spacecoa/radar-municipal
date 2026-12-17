@@ -16,11 +16,11 @@ A PREFEITURA MUNICIPAL DE EXEMPLO resolve fazer dispensas de licitação.
 
 Dispensa de licitação nº 12/2026. Contratada: EMPRESA ALPHA LTDA,
 CNPJ 11.222.333/0001-44. Objeto: compra de material de merenda escolar.
-Valor total: R$ 25.900,00.
+Valor total: R$ 58.900,00.
 
 Dispensa de licitação nº 15/2026. Contratada: EMPRESA ALPHA LTDA,
 CNPJ 11.222.333/0001-44. Objeto: compra de material de limpeza.
-Valor total: R$ 26.100,00.
+Valor total: R$ 62.100,00.
 
 Pregão eletrônico nº 3/2026. Vencedora: EMPRESA BETA SA,
 CNPJ 55.666.777/0001-88. Objeto: reforma da escola municipal.

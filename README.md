@@ -1,35 +1,58 @@
 # Radar Municipal
 
-Fiscalização cidadã de gastos públicos municipais: lê diários oficiais (via API do
-Querido Diário/OKBR), extrai licitações e contratações, detecta anomalias e envia
-alertas em linguagem simples pelo WhatsApp. Eixo 2 do projeto COLOSSO.
+**O que é:** um vigia dos gastos da prefeitura. Ele lê o diário oficial do seu
+município todo dia, procura contratações suspeitas (ex.: a mesma empresa ganhando
+vários contratos logo abaixo do valor que exigiria licitação) e manda um alerta
+em linguagem simples no WhatsApp.
 
-## Princípios
+**Regra de ouro:** um alerta é uma PERGUNTA, não uma acusação. O radar mostra
+dados públicos e sugere a pergunta que qualquer cidadão pode fazer à prefeitura
+pela Lei de Acesso à Informação.
 
-- Dados públicos como bem comum; código AGPL-3.0
-- Construir sobre o Querido Diário (OKBR), nunca raspar portais do zero
-- Alerta em linguagem simples: dado só vira fiscalização quando alguém entende
-- Toda anomalia é uma PERGUNTA, não uma acusação — o cidadão cobra explicação
+**Para quem é:** coletivos, observatórios, jornalistas locais, conselhos
+municipais. Código aberto (AGPL-3.0).
 
-## Componentes
+## O que você precisa
 
-| Módulo | Função |
-|---|---|
-| `radar/coletor.py` | Busca e baixa diários oficiais por município (código IBGE) |
-| `radar/extrator.py` | Extrai contratações estruturadas (fornecedor, valor, modalidade, objeto) |
-| `radar/anomalias.py` | Regras de detecção: fracionamento, preço fora da curva, concentração, pico eleitoral |
-| `radar/alertas.py` | Resumo em linguagem simples + envio WhatsApp (Evolution API) |
+- Python 3.11 ou superior
+- (Opcional) Um servidor com Ollama para a extração por IA; sem ele, o radar
+  funciona com a extração simples
+- (Opcional) Evolution API para os alertas no WhatsApp
 
-## Rodar
+## Como colocar para funcionar
 
 ```bash
+# 1. Baixar e instalar
+git clone https://github.com/Spacecoa/radar-municipal.git
+cd radar-municipal
 pip install -r requirements.txt
-python -m radar.coletor 3550308 --dias 7     # diários de São Paulo/SP da última semana
-python tests/test_radar.py                    # testes com API mockada
+
+# 2. Testar (não precisa de internet nem de serviços)
+python tests/test_radar.py
+
+# 3. Ver os diários de um município (ex.: Curitiba)
+python -m radar.coletor 4106902
+
+# 4. Rodar a coleta diária dos 15 municípios do Paraná
+python -m radar.agendador
+
+# 5. Agendar todo dia às 6h (cron)
+0 6 * * * cd /caminho/radar-municipal && python -m radar.agendador
 ```
 
-## Verificação de fatos
+## De onde vêm os dados
 
-Anomalia detectada por regra NÃO é prova de irregularidade. O alerta sempre inclui
-os dados brutos (edição, data, valores) e a pergunta que o cidadão pode fazer à
-prefeitura via Lei de Acesso à Informação.
+1. **Querido Diário** (Open Knowledge Brasil) — fonte principal, gratuita
+2. **Diário Oficial dos Municípios do Paraná** — alternativa estadual
+3. **Portal da prefeitura** — último recurso
+
+Se todas falharem, o município fica marcado como "falha" para revisão.
+O radar **nunca inventa dado**.
+
+## Atenção aos valores legais
+
+Os limites de dispensa de licitação (Lei 14.133/2021) mudam todo ano por decreto.
+Estão em `radar/anomalias.py` — atualize todo mês de janeiro. Vigentes em 2026:
+obras R$ 130.984,20 | compras e serviços R$ 65.492,11.
+
+Projeto do ecossistema COLOSSO. Núcleo compartilhado: github.com/Spacecoa/colosso-core
