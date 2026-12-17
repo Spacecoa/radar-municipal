@@ -47,6 +47,13 @@ python -m radar.agendador
 0 6 * * * cd /caminho/radar-municipal && python -m radar.agendador
 ```
 
+## Como receber os alertas (depois de instalado)
+
+- Mande qualquer mensagem para o número do robô → ele se apresenta e assina
+  seus alertas
+- Todo alerta termina com a **pergunta pronta** para enviar à prefeitura pela LAI
+- **MEUS DADOS** mostra o que é guardado · **APAGAR** cancela e apaga tudo
+
 ## De onde vêm os dados
 
 1. **Querido Diário** (Open Knowledge Brasil) — fonte principal, gratuita
@@ -63,3 +70,4 @@ Estão em `radar/anomalias.py` — atualize todo mês de janeiro. Vigentes em 20
 obras R$ 130.984,20 | compras e serviços R$ 65.492,11.
 
 Projeto do ecossistema COLOSSO. Núcleo compartilhado: github.com/Spacecoa/colosso-core
+Site do projeto: github.com/Spacecoa/colosso-site
