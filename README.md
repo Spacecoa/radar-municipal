@@ -3,8 +3,8 @@
 ![Licença: AGPL-3.0](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-green)
 
-> 🧭 **Ecossistema COLOSSO** — projeto **2** de 3
-> [Core](https://github.com/Spacecoa/colosso-core) › [Leia por Mim](https://github.com/Spacecoa/leia-por-mim) › **Radar Municipal** › [Trabalho Justo](https://github.com/Spacecoa/trabalho-justo)
+> 🧭 **Ecossistema COLOSSO** — projeto **2** de 4
+> [Core](https://github.com/Spacecoa/colosso-core) › [Leia por Mim](https://github.com/Spacecoa/leia-por-mim) › **Radar Municipal** › [Trabalho Justo](https://github.com/Spacecoa/trabalho-justo) › [Campo Digno](https://github.com/Spacecoa/campo-digno)
 
 **O que é:** um vigia dos gastos da prefeitura. Ele lê o diário oficial do seu
 município todo dia, procura contratações suspeitas (ex.: a mesma empresa ganhando
@@ -57,11 +57,22 @@ python -m radar.agendador
 ## De onde vêm os dados
 
 1. **Querido Diário** (Open Knowledge Brasil) — fonte principal, gratuita
-2. **Diário Oficial dos Municípios do Paraná** — alternativa estadual
+2. **Diário Oficial dos Municípios do Estado do Paraná** (AMP, sistema SIGPub) —
+   alternativa estadual, endpoint validado em produção (dez/2026): uma edição
+   diária reúne os atos dos municípios associados; o radar baixa o PDF e recorta
+   a seção do município. Cobre municípios pequenos que o Querido Diário ainda
+   não tem (no piloto: Colombo, Paranaguá e Umuarama — ampliação gradual).
 3. **Portal da prefeitura** — último recurso
 
 Se todas falharem, o município fica marcado como "falha" para revisão.
 O radar **nunca inventa dado**.
+
+## Pipeline
+
+A coleta diária (`python -m radar.agendador`) roda o pipeline completo:
+diários → extração (regex + IA opcional) → detecção de anomalias sobre o
+histórico → texto de alerta. Contratações ficam em `dados/contratacoes-*.jsonl`
+(sem duplicar) e alertas já enviados não repetem — o cron é idempotente.
 
 ## Atenção aos valores legais
 
