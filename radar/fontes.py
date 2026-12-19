@@ -10,6 +10,7 @@ Cada fonte implementa `buscar(codigo_ibge, dias) -> list[diario]` e
 Se todas falharem: o município entra na fila de falhas para revisão —
 nunca inventar dados.
 """
+import re
 from datetime import date, timedelta
 
 import httpx
@@ -32,23 +33,108 @@ class FonteQueridoDiario:
 
 
 class FonteAgregadorPR:
-    """Diário Oficial dos Municípios do Paraná (agregador das associações).
+    """Diário Oficial dos Municípios do Estado do Paraná (AMP, sistema SIGPub).
 
-    NOTA: endpoint sujeito a validação em produção — a URL exata varia por
-    associação (AMP, AMOP etc.). Registrar a URL que funcionar por município.
+    VALIDADO em produção em 2026-12-20: a AMP publica UMA edição diária com os
+    atos de todos os municípios associados. Fluxo real do site (Symfony):
+    1. GET {URL_BASE}/  → cookie de sessão + token CSRF do form `calendar`
+    2. POST {URL_BASE}/materia/calendario  (X-Requested-With: XMLHttpRequest)
+       dados: calendar[day], calendar[month], calendar[year], calendar[_token]
+       resposta: {"edicao": [{"link_diario": ..., "numero_edicao": ...}],
+                  "url_arquivos": "https://www-storage.voxtecnologia.com.br/..."}
+    3. PDF da edição: url_arquivos + link_diario + ".pdf"
+
+    A edição é única para todos os municípios — a fatia de cada município é
+    extraída do texto em `baixar_texto`. Cobre municípios pequenos que o
+    Querido Diário ainda não tem; capitais usam portal próprio.
     """
     nome = "agregador-pr"
-    URL_BASE = "https://www.diariooficialdosmunicipios.org"
+    URL_BASE = "https://www.diariomunicipal.com.br/amp"
+    UA = "Mozilla/5.0 (compatible; radar-municipal/0.2; +transparencia)"
 
-    def buscar(self, codigo_ibge: str, dias: int) -> list[dict]:
-        # TODO(produção): mapear codigo_ibge -> entidade no agregador e
-        # listar edições recentes. Estrutura pronta, endpoint a validar.
-        raise NotImplementedError("endpoint do agregador PR a validar em produção")
+    # Municípios do piloto que publicam na AMP — id da entidade no SIGPub.
+    # Confirmados na listagem pública do sistema em 2026-12-20. Ampliar no piloto.
+    ENTIDADES = {
+        "4105805": {"entidade": "8887", "nome": "Colombo"},
+        "4118209": {"entidade": "16026", "nome": "Paranaguá"},
+        "4128104": {"entidade": "14275", "nome": "Umuarama"},
+    }
 
-    def baixar_texto(self, diario: dict) -> str:
-        r = httpx.get(diario["url"], timeout=120, follow_redirects=True)
+    def _edicao_do_dia(self, data: date, cliente) -> dict | None:
+        """Consulta a edição de um dia. None se não houve edição (fds/feriado)."""
+        home = cliente.get(f"{self.URL_BASE}/", timeout=60, follow_redirects=True)
+        home.raise_for_status()
+        m = re.search(r'name="calendar\[_token\]"[^>]*value="([^"]+)"', home.text)
+        if not m:
+            raise ValueError("token CSRF não encontrado na página da AMP")
+        r = cliente.post(f"{self.URL_BASE}/materia/calendario",
+                         headers={"X-Requested-With": "XMLHttpRequest"},
+                         data={"calendar[day]": str(data.day),
+                               "calendar[month]": str(data.month),
+                               "calendar[year]": str(data.year),
+                               "calendar[_token]": m.group(1)},
+                         timeout=60)
         r.raise_for_status()
-        return r.text
+        dados = r.json()
+        edicoes = dados.get("edicao") or []
+        if not edicoes:
+            return None
+        ed = edicoes[0]
+        return {"data": dados.get("data_controle"),
+                "url": f"{dados['url_arquivos']}{ed['link_diario']}.pdf",
+                "numero_edicao": ed.get("numero_edicao")}
+
+    def buscar(self, codigo_ibge: str, dias: int, cliente=None) -> list[dict]:
+        if codigo_ibge not in self.ENTIDADES:
+            raise NotImplementedError(f"{codigo_ibge} não publica na AMP")
+        fechar = cliente is None
+        cliente = cliente or httpx.Client(headers={"User-Agent": self.UA})
+        diarios = []
+        try:
+            for d in range(dias):
+                data = date.today() - timedelta(days=d)
+                ed = self._edicao_do_dia(data, cliente)
+                if ed:
+                    ed.update({"municipio_ibge": codigo_ibge,
+                               "municipio_nome": self.ENTIDADES[codigo_ibge]["nome"],
+                               "fonte": self.nome})
+                    diarios.append(ed)
+        finally:
+            if fechar:
+                cliente.close()
+        return diarios
+
+    def baixar_texto(self, diario: dict, cliente=None) -> str:
+        """Baixa o PDF da edição e extrai o texto do município (pypdf)."""
+        r = (cliente or httpx).get(diario["url"], timeout=120,
+                                   follow_redirects=True)
+        r.raise_for_status()
+        from pypdf import PdfReader
+        import io
+        leitor = PdfReader(io.BytesIO(r.content))
+        texto = "\n".join(p.extract_text() or "" for p in leitor.pages)
+        return fatia_municipio(texto, diario.get("municipio_nome", ""))
+
+
+def fatia_municipio(texto: str, municipio: str) -> str:
+    """Recorta do texto da edição a seção do município.
+
+    A edição AMP junta vários municípios; cada seção começa com o nome da
+    prefeitura. Se o município não aparecer, retorna "" (nunca inventar).
+    """
+    if not municipio:
+        return texto
+    padrao = re.compile(
+        rf"((?:PREFEITURA|MUNIC[IÍ]PIO)[^\n]{{0,80}}{re.escape(municipio.upper())}"
+        rf"|{re.escape(municipio.upper())})", re.IGNORECASE)
+    marcas = [m.start() for m in padrao.finditer(texto)]
+    if not marcas:
+        return ""
+    # Seção: do início do município até o cabeçalho do próximo município
+    proximo = re.search(r"PREFEITURA MUNICIPAL DE", texto[marcas[0] + 10:],
+                        re.IGNORECASE)
+    fim = marcas[0] + 10 + proximo.start() if proximo else len(texto)
+    return texto[marcas[0]:fim]
 
 
 class FontePortalMunicipal:
