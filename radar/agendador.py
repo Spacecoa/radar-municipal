@@ -16,8 +16,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from radar.fontes import coletar
+from radar.fontes import coletar, FonteAgregadorPR
 from radar.municipios_pr import listar
+from radar import pipeline as _pipeline
 
 ESTADO_PATH = Path(os.getenv("RADAR_ESTADO", "/tmp/radar_estado.json"))
 
@@ -44,15 +45,26 @@ def pendentes(estado: dict, municipios: dict[str, str],
 
 def rodar(municipios: dict[str, str] | None = None, forcar: bool = False,
           coletar_fn=coletar, caminho: Path = ESTADO_PATH,
-          hoje: date | None = None) -> dict:
-    """Coleta diários de todos os municípios pendentes.
+          hoje: date | None = None, processar_fn=_pipeline.processar_municipio,
+          baixar_fn=None, dados: Path = _pipeline.DADOS) -> dict:
+    """Coleta diários de todos os municípios pendentes e roda o pipeline
+    (extração → anomalias → texto de alerta).
 
-    Retorna resumo {codigo: {"status": ..., "n_diarios": ..., "falhas": ...}}.
+    Retorna resumo {codigo: {"status", "n_diarios", "falhas", "pipeline"?}}.
     Falha de fonte NÃO interrompe os demais municípios.
+    `baixar_fn` padrão: FonteAgregadorPR.baixar_texto (a fonte do diário vem
+    registrada em cada item; o QD usa seu próprio baixar via coletor).
     """
     municipios = municipios or listar()
     estado = carregar_estado(caminho)
     alvos = list(municipios) if forcar else pendentes(estado, municipios, hoje)
+    if baixar_fn is None:
+        agregador = FonteAgregadorPR()
+        def baixar_fn(diario):  # escolhe o leitor pela fonte do diário
+            if diario.get("fonte") == agregador.nome:
+                return agregador.baixar_texto(diario)
+            from radar.coletor import baixar_texto
+            return baixar_texto(diario)
     resumo = {}
     for codigo in alvos:
         diarios, falhas = coletar_fn(codigo, dias=1)
@@ -63,7 +75,13 @@ def rodar(municipios: dict[str, str] | None = None, forcar: bool = False,
         }
         resumo[codigo] = {"status": "ok" if diarios else "falha",
                           "n_diarios": len(diarios), "falhas": falhas}
-        # TODO: diarios -> extrator_v2 -> anomalias -> alertas (pipeline completo)
+        if diarios and processar_fn is not None:
+            try:
+                resumo[codigo]["pipeline"] = processar_fn(
+                    codigo, diarios, baixar_fn,
+                    municipio_nome=municipios[codigo], dados=dados)
+            except Exception as e:  # pipeline falha não derruba a coleta
+                resumo[codigo]["pipeline_erro"] = type(e).__name__
     salvar_estado(estado, caminho)
     return resumo
 
