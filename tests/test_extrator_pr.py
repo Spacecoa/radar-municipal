@@ -100,6 +100,30 @@ def teste_amp_homologacao_consolidada():
     assert len(cs) == 1 and cs[0]["valor"] == 34747.96
     assert cs[0]["fornecedor"] is None and cs[0]["cnpj"] is None
     assert cs[0]["natureza_valor"] == "total consolidado"
+
+    # O valor global prevalece sobre totais por item; com várias contratadas,
+    # o total não pode ser atribuído ao primeiro fornecedor do texto.
+    varias = """TERMO DE RATIFICAÇÃO E HOMOLOGAÇÃO. DISPENSA DE LICITAÇÃO.
+    HOMOLOGANDO o procedimento às licitantes vencedoras pelo valor global de
+    R$ 19.824,60, distribuído por item. Contratada: A LTDA. CNPJ: 11.111.111/0001-11.
+    Valor Total: R$ 15.693,60. Contratada: B LTDA. CNPJ: 22.222.222/0001-22.
+    Valor Total: R$ 3.263,00. Contratada: C LTDA. Valor Total: R$ 868,00.
+    Código Identificador:7450BB9C"""
+    cs = extrair_contratacoes_amp(varias)
+    assert len(cs) == 1 and cs[0]["valor"] == 19824.60
+    assert cs[0]["natureza_valor"] == "global"
+    assert cs[0]["fornecedor"] is None and cs[0]["cnpj"] is None
+
+    # Com uma única vencedora, o mesmo valor global mantém a atribuição.
+    unica = """TERMO DE RATIFICAÇÃO E HOMOLOGAÇÃO - DISPENSA Nº 014/2026.
+    HOMOLOGO o certame da licitante vencedora pelo valor global de R$ 9.033,60.
+    EMPRESA VENCEDORA: OMC Indústria e Comércio de Móveis Ltda.
+    CNPJ: 57.398.917/0001-03. Item 01. Valor Total: R$ 6.009,60.
+    Item 02. Valor Total: R$ 3.024,00. Código Identificador:A4097C7D"""
+    cs = extrair_contratacoes_amp(unica)
+    assert len(cs) == 1 and cs[0]["valor"] == 9033.60
+    assert cs[0]["fornecedor"] == "OMC Indústria e Comércio de Móveis Ltda."
+    assert cs[0]["cnpj"] == "57.398.917/0001-03"
     print("OK  AMP: homologação usa total consolidado, sem atribuí-lo a um vencedor")
 
 

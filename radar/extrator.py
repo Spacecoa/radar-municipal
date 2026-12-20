@@ -75,19 +75,22 @@ def _valor_conclusivo(ato: str) -> tuple[float | None, str]:
                for m in RE_VALOR_GLOBAL.finditer(ato)]
     if not achados:
         return None, ""
-    totais = [a for a in achados if a[1] == "total"]
-    # Em homologação com vencedores, o total consolidado costuma vir por último.
-    if len(achados) > 1 and totais:
-        ultimo = totais[-1]
-        if "VENCEDOR" in ato.upper() and ultimo[0] == max(a[0] for a in achados):
-            return ultimo[2], "total consolidado"
-    prioridade = ("global", "do contrato", "da contratação", "total")
-    for rotulo in prioridade:
+    # O valor global/do contrato prevalece sobre os totais de cada item.
+    for rotulo in ("global", "do contrato", "da contratação"):
         valores = {a[2] for a in achados if a[1] == rotulo}
         if len(valores) == 1:
             return valores.pop(), rotulo
         if len(valores) > 1:
             return None, ""
+    totais = [a for a in achados if a[1] == "total"]
+    # Sem valor global, homologação com vencedores usa o TOTAL consolidado final.
+    if len(achados) > 1 and totais:
+        ultimo = totais[-1]
+        if "VENCEDOR" in ato.upper() and ultimo[0] == max(a[0] for a in achados):
+            return ultimo[2], "total consolidado"
+    valores = {a[2] for a in totais}
+    if len(valores) == 1:
+        return valores.pop(), "total"
     return None, ""
 
 
@@ -152,7 +155,9 @@ def extrair_contratacoes_amp(texto_diario: str, data_diario: str = "",
             continue
         modal = RE_MODALIDADE.search(ato)
         fornecedor, cnpj = _campo_contratada(ato)
-        if natureza == "total consolidado":
+        varias_contratadas = len(re.findall(r"\bCONTRATAD[AO]\s*:", ato, re.I)) > 1
+        if natureza == "total consolidado" or varias_contratadas:
+            # Total de vários fornecedores nunca é atribuído ao primeiro nome.
             fornecedor, cnpj = None, None
         processo = re.search(r"Processo(?: Administrativo)?\s*(?:nº|n°|n\.)?\s*"
                              r":?\s*([0-9][0-9./-]{3,30})", ato, re.I)
