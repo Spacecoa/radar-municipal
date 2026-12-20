@@ -116,25 +116,33 @@ class FonteAgregadorPR:
         return fatia_municipio(texto, diario.get("municipio_nome", ""))
 
 
-def fatia_municipio(texto: str, municipio: str) -> str:
-    """Recorta do texto da edição a seção do município.
+RE_CABECALHO_MUNICIPIO = re.compile(
+    r"(PREFEITURA MUNICIPAL DE|CÂMARA MUNICIPAL DE|CÂMARA MUNICIPAL DO"
+    r"|MUNICÍPIO DE|MUNICÍPIO DA|MUNICIPIO DE)"
+    r"\s+([A-ZÀ-Ú][A-ZÀ-Ú\s\-]{1,40})")
 
-    A edição AMP junta vários municípios; cada seção começa com o nome da
-    prefeitura. Se o município não aparecer, retorna "" (nunca inventar).
+
+def fatia_municipio(texto: str, municipio: str) -> str:
+    """Recorta as seções do município na edição única da AMP.
+
+    Âncora SOMENTE em cabeçalhos oficiais (ex.: PREFEITURA MUNICIPAL DE X,
+    CÂMARA MUNICIPAL DE X) — nunca em menções ao nome no meio do texto,
+    que pertenceriam ao ato de OUTRO município. Um município pode ter
+    várias seções (prefeitura + câmara): todas entram.
+    Se nenhum cabeçalho do município existir, retorna "" (nunca inventar).
     """
     if not municipio:
         return texto
-    padrao = re.compile(
-        rf"((?:PREFEITURA|MUNIC[IÍ]PIO)[^\n]{{0,80}}{re.escape(municipio.upper())}"
-        rf"|{re.escape(municipio.upper())})", re.IGNORECASE)
-    marcas = [m.start() for m in padrao.finditer(texto)]
-    if not marcas:
-        return ""
-    # Seção: do início do município até o cabeçalho do próximo município
-    proximo = re.search(r"PREFEITURA MUNICIPAL DE", texto[marcas[0] + 10:],
-                        re.IGNORECASE)
-    fim = marcas[0] + 10 + proximo.start() if proximo else len(texto)
-    return texto[marcas[0]:fim]
+    alvo = municipio.upper()
+    cabecalhos = list(RE_CABECALHO_MUNICIPIO.finditer(texto))
+    partes = []
+    for i, m in enumerate(cabecalhos):
+        nome = m.group(2).strip()
+        if not nome.startswith(alvo):
+            continue
+        fim = cabecalhos[i + 1].start() if i + 1 < len(cabecalhos) else len(texto)
+        partes.append(texto[m.start():fim])
+    return "\n".join(partes)
 
 
 class FontePortalMunicipal:

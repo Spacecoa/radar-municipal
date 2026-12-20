@@ -37,12 +37,21 @@ def fracionamento(contratacoes: list[dict], janela: float = 0.25) -> list[dict]:
 
 
 def concentracao(contratacoes: list[dict], limiar: float = 0.5,
-                 min_total: float = 100_000) -> list[dict]:
-    """Um único fornecedor com mais de `limiar` do valor total do período."""
+                 min_total: float = 100_000, min_amostra: int = 3) -> list[dict]:
+    """Um único fornecedor com mais de `limiar` do valor total do período.
+
+    Guardas anti-ruído: exige pelo menos `min_amostra` contratações E ao
+    menos 2 fornecedores distintos — com 1 contratação ou 1 fornecedor,
+    "100% do gasto" é trivial e geraria alerta espúrio.
+    """
+    if len(contratacoes) < min_amostra:
+        return []
     por_cnpj = defaultdict(float)
     for c in contratacoes:
         if c.get("cnpj"):
             por_cnpj[c["cnpj"]] += c["valor"]
+    if len(por_cnpj) < 2:
+        return []
     total = sum(por_cnpj.values())
     if total < min_total:
         return []
