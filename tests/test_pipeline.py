@@ -102,10 +102,29 @@ def teste_municipios_sem_diario():
     print("OK  pipeline: sem diários não inventa anomalia")
 
 
+def teste_pipeline_amp_conservador():
+    limpar()
+    texto = """RESUMO DE CONTRATO Nº 8/2026. Dispensa de licitação.
+    CONTRATADA Razão social: EMPRESA BETA LTDA. CNPJ: 22.222.222/0001-22.
+    Objeto: manutenção de equipamentos. Valor global: R$ 42.500,00.
+    Código Identificador:ABC12345"""
+    diarios = [{"data": "2026-12-18", "fonte": "agregador-pr",
+                "url": "https://fonte-oficial", "numero_edicao": 3681}]
+    r = pipeline.processar_municipio("4105805", diarios, lambda d: texto,
+                                     "Colombo", dados=DADOS_TESTE)
+    cs = pipeline.carregar_contratacoes("4105805", DADOS_TESTE)
+    assert r["n_contratacoes_novas"] == 1 and len(cs) == 1
+    assert cs[0]["fonte_extracao"] == "amp-alta-confianca"
+    assert cs[0]["fonte_url"] == "https://fonte-oficial"
+    assert cs[0]["edicao"] == "3681"
+    print("OK  pipeline: AMP usa extrator conclusivo e preserva a fonte")
+
+
 if __name__ == "__main__":
     teste_processar_dedup_e_idempotente()
     teste_fatia_municipio()
     teste_concentracao_antirruido()
     teste_municipios_sem_diario()
+    teste_pipeline_amp_conservador()
     limpar()
     print("\nTodos os testes do pipeline passaram.")

@@ -47,3 +47,127 @@ def extrair_contratacoes(texto_diario: str, data_diario: str = "") -> list[dict]
             "data_diario": data_diario,
         })
     return contratacoes
+
+
+RE_FIM_ATO_AMP = re.compile(r"Código Identificador\s*:\s*([A-Z0-9]+)", re.I)
+RE_ATO_CONCLUSIVO = re.compile(r"EXTRATO|RESUMO DE CONTRATO|HOMOLOGAÇÃO|HOMOLOGAR", re.I)
+RE_VALOR_GLOBAL = re.compile(
+    r"valor\s+(global|do contrato|da contratação|total)\s*:?\s*(?:de\s*)?:?"
+    r"\s*(?:em R\$|R\$)\s*(\d{1,3}(?:\.\d{3})*,\d{2})", re.I)
+
+
+def _atos_amp(texto: str):
+    """Separa atos pelo código oficial de publicação, sem misturar documentos."""
+    inicio = 0
+    for m in RE_FIM_ATO_AMP.finditer(texto):
+        yield texto[inicio:m.end()], m.group(1)
+        inicio = m.end()
+
+
+def _valor_conclusivo(ato: str) -> tuple[float | None, str]:
+    """Só aceita valor explícito; nunca escolhe o maior número do ato.
+
+    Vários valores globais diferentes tornam o ato ambíguo e são rejeitados.
+    Homologações com vários vencedores usam apenas o TOTAL consolidado, quando
+    publicado; sem esse total, não se soma nem se escolhe um vencedor ao acaso.
+    """
+    achados = [(m.start(), m.group(1).lower(), _para_float(m.group(2)))
+               for m in RE_VALOR_GLOBAL.finditer(ato)]
+    if not achados:
+        return None, ""
+    totais = [a for a in achados if a[1] == "total"]
+    # Em homologação com vencedores, o total consolidado costuma vir por último.
+    if len(achados) > 1 and totais:
+        ultimo = totais[-1]
+        if "VENCEDOR" in ato.upper() and ultimo[0] == max(a[0] for a in achados):
+            return ultimo[2], "total consolidado"
+    prioridade = ("global", "do contrato", "da contratação", "total")
+    for rotulo in prioridade:
+        valores = {a[2] for a in achados if a[1] == rotulo}
+        if len(valores) == 1:
+            return valores.pop(), rotulo
+        if len(valores) > 1:
+            return None, ""
+    return None, ""
+
+
+def _campo_contratada(ato: str) -> tuple[str | None, str | None]:
+    """Busca fornecedor/CNPJ só depois de marcador da contratada/vencedora."""
+    marcador = None
+    for padrao in (r"\bCONTRATAD[AO]\b", r"\bEMPRESA VENCEDORA\b", r"\bVENCEDOR\b",
+                   r"\bFORNECEDOR\b"):
+        marcador = re.search(padrao, ato, re.I)
+        if marcador:
+            break
+    if not marcador:
+        return None, None
+    trecho = ato[marcador.start():marcador.start() + 1800]
+    cnpj = RE_CNPJ.search(trecho)
+    nome = re.search(r"Razão social\s*:\s*(.+?)(?:\s+CNPJ\s*:|\s+Endereço\s*:|$)",
+                     trecho, re.I)
+    if not nome:
+        nome = re.search(r"(?:Licitante\s+)?Contratad[ao]\s*:\s*(.+?)"
+                         r"(?:\s+-?\s*CNPJ\b|$)", trecho, re.I)
+    if not nome and "VENCEDOR" in marcador.group(0).upper():
+        nome = re.search(r"VENCEDOR[AO]?\s*:\s*(.+?)(?:\s+com\s+(?:os|as)\b|"
+                         r"\s+para\s+o\s+item\b|\s+no\s+valor\s+total|\s+CNPJ\b|$)", trecho, re.I)
+    return (nome.group(1).strip(" :;,-–")[:200] if nome else None,
+            cnpj.group(0) if cnpj else None)
+
+
+def _objeto_ato(ato: str) -> str | None:
+    m = re.search(r"Objeto\s*:\s*(.+?)(?:\s+Itens\s*/|\s+Valor\s+|"
+                  r"\s+\d+\.\s*VALOR|\s+Vigência\s*:|\s+Prazo\s+de|$)", ato, re.I)
+    if not m:
+        m = re.search(r"cujo objeto\s+(?:(?:é|trata-se)\s+(?:da|de|a|o)?\s*)?(.+?)"
+                      r"\.\s+(?:EMPRESAS?\s+VENCEDORAS?|VENCEDOR)", ato, re.I)
+    return m.group(1).strip()[:300] if m else None
+
+
+def extrair_contratacoes_amp(texto_diario: str, data_diario: str = "",
+                             fonte_url: str = "", edicao: str = "") -> list[dict]:
+    """Extrai somente atos conclusivos e valores explícitos das edições AMP.
+
+    Conservador por desenho: editais, erratas, aditivos e blocos ambíguos ficam
+    fora. Cada item mantém código do ato, edição e URL para auditoria.
+    """
+    contratacoes = []
+    for bruto, identificador in _atos_amp(texto_diario):
+        ato = " ".join(bruto.split())
+        cabeca = ato[:500].upper()
+        if not RE_ATO_CONCLUSIVO.search(ato) or not RE_MODALIDADE.search(ato):
+            continue
+        if any(x in cabeca for x in ("ERRATA", "RETIFICAÇÃO", "TERMO ADITIVO",
+                                     "AUTORIZAÇÃO DE DISPENSA", "EXTRATO DA JUSTIFICATIVA")):
+            continue
+        # Aditivos/apostilamentos podem repetir o valor do contrato original.
+        # Atas de registro de preços indicam teto potencial, não gasto realizado.
+        if re.search(r"EXTRATO DE (?:ADITIVO|APOSTILAMENTO)|"
+                     r"(?:ADITIVO|APOSTILAMENTO)\s+\d+\s+AO\s+CONTRATO", ato, re.I):
+            continue
+        if "ATA DE REGISTRO DE PREÇOS" in cabeca and "EXTRATO DE ADESÃO" not in cabeca:
+            continue
+        valor, natureza = _valor_conclusivo(ato)
+        if valor is None:
+            continue
+        modal = RE_MODALIDADE.search(ato)
+        fornecedor, cnpj = _campo_contratada(ato)
+        if natureza == "total consolidado":
+            fornecedor, cnpj = None, None
+        processo = re.search(r"Processo(?: Administrativo)?\s*(?:nº|n°|n\.)?\s*"
+                             r":?\s*([0-9][0-9./-]{3,30})", ato, re.I)
+        contratacoes.append({
+            "valor": valor,
+            "natureza_valor": natureza,
+            "modalidade": modal.group(0).lower(),
+            "fornecedor": fornecedor,
+            "cnpj": cnpj,
+            "objeto": _objeto_ato(ato),
+            "processo": processo.group(1) if processo else None,
+            "identificador_ato": identificador,
+            "data_diario": data_diario,
+            "fonte_url": fonte_url,
+            "edicao": str(edicao) if edicao else None,
+            "fonte_extracao": "amp-alta-confianca",
+        })
+    return contratacoes

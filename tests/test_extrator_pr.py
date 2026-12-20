@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from radar.extrator_llm import extrair_contratacoes_v2, _bloco_ambiguo
+from radar.extrator import extrair_contratacoes_amp
 from radar.municipios_pr import listar, PREFIXO_UF_PR
 
 # Amostra no estilo de diários municipais paranaenses (texto corrido + tabela)
@@ -53,7 +54,8 @@ def teste_extrator_v2_com_llm():
         return json.dumps({"fornecedor": "FARMA PARANÁ DISTRIBUIDORA S.A.",
                            "cnpj": "98.765.432/0001-10", "valor": 312750.00,
                            "modalidade": "carona", "objeto": "medicamentos"})
-    # bloco que escapa do regex (sem modalidade nem valor no padrão):
+    # força o segundo bloco a ser ambíguo removendo "adesão" do regex-alvo?
+    # adesão É capturada pelo regex; simular bloco que escapou:
     texto = ("A empresa FARMA PARANÁ DISTRIBUIDORA S.A., inscrita no CNPJ sob o "
              "nº 98.765.432/0001-10, fornecerá medicamentos à rede municipal.\n\n")
     cs = extrair_contratacoes_v2(texto, "2026-12-10", llm=llm_falso)
@@ -70,10 +72,70 @@ def teste_llm_quebrado_nao_derruba():
     print("OK  extrator_llm: resposta inválida do LLM não derruba o pipeline")
 
 
+def teste_amp_contrato_sem_misturar_contratante():
+    texto = """RESUMO DE CONTRATO Nº 05/2026
+    Modalidade: Inexigibilidade de licitação.
+    CONTRATANTE: Câmara Municipal. CNPJ: 79.093.241/0001-82.
+    3. CONTRATADA Razão social: Riole – Eletrônica Ltda.
+    CNPJ: 76.617.927/0001-37.
+    Objeto: Suporte técnico de software e hardware.
+    Valor global: R$ 160.429,20. Valor mensal: R$ 2.673,82.
+    Código Identificador:9E123FA8"""
+    cs = extrair_contratacoes_amp(texto, "2026-12-18", "https://fonte", "3681")
+    assert len(cs) == 1
+    assert cs[0]["valor"] == 160429.20
+    assert cs[0]["cnpj"] == "76.617.927/0001-37"
+    assert cs[0]["fornecedor"] == "Riole – Eletrônica Ltda."
+    assert cs[0]["fonte_url"] == "https://fonte" and cs[0]["edicao"] == "3681"
+    print("OK  AMP: valor global e CNPJ da contratada, sem misturar contratante")
+
+
+def teste_amp_homologacao_consolidada():
+    texto = """PREGÃO ELETRÔNICO Nº 027/2026 - HOMOLOGAÇÃO
+    cujo objeto trata-se de equipamentos de informática.
+    EMPRESA VENCEDORA: A LTDA com os itens 1 e 2 no valor total de R$ 14.369,00.
+    B LTDA com os itens 3 e 5 no valor total de R$ 20.378,96.
+    VALOR TOTAL DE R$ 34.747,96. Código Identificador:FF13DEE0"""
+    cs = extrair_contratacoes_amp(texto)
+    assert len(cs) == 1 and cs[0]["valor"] == 34747.96
+    assert cs[0]["fornecedor"] is None and cs[0]["cnpj"] is None
+    assert cs[0]["natureza_valor"] == "total consolidado"
+    print("OK  AMP: homologação usa total consolidado, sem atribuí-lo a um vencedor")
+
+
+def teste_amp_rejeita_ambiguo_e_errata():
+    ambiguo = """EXTRATO DE CONTRATO. Modalidade: Dispensa de licitação.
+    Valor global: R$ 10.000,00. Valor global: R$ 20.000,00.
+    Código Identificador:AAAA1111"""
+    errata = """ERRATA - EXTRATO DE CONTRATO. Dispensa de licitação.
+    Valor global: R$ 10.000,00. Código Identificador:BBBB2222"""
+    aditivo = """EXTRATO DE ADITIVO 01 AO CONTRATO Nº 1/2026.
+    Dispensa de licitação. Valor total: R$ 50.000,00.
+    Código Identificador:CCCC3333"""
+    ata = """ATA DE REGISTRO DE PREÇOS - PREGÃO ELETRÔNICO Nº 68/2026.
+    HOMOLOGAÇÃO. Valor total: R$ 1.849.500,00.
+    Código Identificador:DDDD4444"""
+    autorizacao = """AUTORIZAÇÃO DE DISPENSA DE LICITAÇÃO Nº 52/2026.
+    EXTRATO. Valor da contratação: R$ 140.230,00.
+    Código Identificador:EEEE5555"""
+    justificativa = """EXTRATO DA JUSTIFICATIVA - INEXIGIBILIDADE.
+    Valor total: R$ 20.000,00. Código Identificador:FFFF6666"""
+    assert extrair_contratacoes_amp(ambiguo) == []
+    assert extrair_contratacoes_amp(errata) == []
+    assert extrair_contratacoes_amp(aditivo) == []
+    assert extrair_contratacoes_amp(ata) == []
+    assert extrair_contratacoes_amp(autorizacao) == []
+    assert extrair_contratacoes_amp(justificativa) == []
+    print("OK  AMP: só atos conclusivos entram; potenciais e ambíguos ficam fora")
+
+
 if __name__ == "__main__":
     teste_municipios_pr()
     teste_bloco_ambiguo()
     teste_extrator_v2_sem_llm()
     teste_extrator_v2_com_llm()
     teste_llm_quebrado_nao_derruba()
+    teste_amp_contrato_sem_misturar_contratante()
+    teste_amp_homologacao_consolidada()
+    teste_amp_rejeita_ambiguo_e_errata()
     print("\nTodos os testes da fase 2 passaram.")

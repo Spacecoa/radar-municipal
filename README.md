@@ -3,13 +3,13 @@
 ![Licença: AGPL-3.0](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-green)
 
-> 🧭 **Ecossistema COLOSSO** — projeto **2** de 4
-> [Core](https://github.com/Spacecoa/colosso-core) › [Leia por Mim](https://github.com/Spacecoa/leia-por-mim) › **Radar Municipal** › [Trabalho Justo](https://github.com/Spacecoa/trabalho-justo) › [Campo Digno](https://github.com/Spacecoa/campo-digno)
+> **Radar Municipal** — motor de dados do painel web independente
+> [radar-municipal-site](https://github.com/Spacecoa/radar-municipal-site). Nasceu no COLOSSO e hoje tem desenvolvimento próprio.
 
-**O que é:** um vigia dos gastos da prefeitura. Ele lê o diário oficial do seu
-município todo dia, procura contratações suspeitas (ex.: a mesma empresa ganhando
-vários contratos logo abaixo do valor que exigiria licitação) e manda um alerta
-em linguagem simples no WhatsApp.
+**O que é:** um vigia das contratações da prefeitura. Ele lê o diário oficial do
+município, procura padrões que merecem explicação (ex.: a mesma empresa ganhando
+vários contratos logo abaixo do valor que exigiria licitação) e alimenta um
+painel web em linguagem simples. Alertas por WhatsApp são opcionais.
 
 **Regra de ouro:** um alerta é uma PERGUNTA, não uma acusação. O radar mostra
 dados públicos e sugere a pergunta que qualquer cidadão pode fazer à prefeitura
@@ -62,6 +62,10 @@ python -m radar.agendador
    diária reúne os atos dos municípios associados; o radar baixa o PDF e recorta
    a seção do município. Cobre municípios pequenos que o Querido Diário ainda
    não tem (no piloto: Colombo, Paranaguá e Umuarama — ampliação gradual).
+   Na AMP, a extração de alta confiança separa os atos pelo `Código Identificador`
+   e aceita somente extratos, resumos de contrato e homologações com valor
+   explícito. Editais, autorizações, justificativas, erratas, aditivos,
+   apostilamentos e atas de registro de preços ficam fora do total contratado.
 3. **Portal da prefeitura** — último recurso
 
 Se todas falharem, o município fica marcado como "falha" para revisão.
@@ -80,5 +84,5 @@ Os limites de dispensa de licitação (Lei 14.133/2021) mudam todo ano por decre
 Estão em `radar/anomalias.py` — atualize todo mês de janeiro. Vigentes em 2026:
 obras R$ 130.984,20 | compras e serviços R$ 65.492,11.
 
-Projeto do ecossistema COLOSSO. Núcleo compartilhado: github.com/Spacecoa/colosso-core
-Site do projeto: github.com/Spacecoa/colosso-site
+Projeto independente, originado no ecossistema COLOSSO. Núcleo compartilhado: github.com/Spacecoa/colosso-core
+Painel web: github.com/Spacecoa/radar-municipal-site
