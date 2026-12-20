@@ -17,7 +17,8 @@ pela Lei de Acesso à Informação. Alertas citam empresa e CNPJ, nunca nome de
 pessoa física — detalhes de privacidade em [docs/PRIVACIDADE.md](docs/PRIVACIDADE.md).
 
 **Para quem é:** coletivos, observatórios, jornalistas locais, conselhos
-municipais. Código aberto (AGPL-3.0).
+municipais e entidades de governança. Código aberto (AGPL-3.0), com dados
+públicos rastreáveis e minimização de dados pessoais.
 
 ## O que você precisa
 
@@ -71,12 +72,64 @@ python -m radar.agendador
 Se todas falharem, o município fica marcado como "falha" para revisão.
 O radar **nunca inventa dado**.
 
+## Recorte anual verificado de Curitiba
+
+O piloto de Curitiba (IBGE `4106902`) cobre **18/12/2025 a 17/12/2026**, período
+inclusivo de 365 dias. Foram verificados **538 documentos** do Querido Diário:
+**226 edições principais e 312 suplementos**. Principais e suplementos podem
+compartilhar o número da edição; a classificação usa o cabeçalho interno porque
+o campo de edição extra do agregador não se mostrou confiável nesse recorte.
+
+O resultado contém **75 atos conclusivos**, depois de deduplicar **1 republicação
+explícita**, totalizando **R$ 238.819.295,38**. São valores de **atos publicados,
+não pagamentos executados**, e o total não representa todo o gasto municipal.
+A edição de 18/12/2026 não estava indexada na fonte e não foi estimada. O
+[portal oficial de Curitiba](https://legisladocexterno.curitiba.pr.gov.br/DiarioConsultaExterna_Pesquisa.aspx)
+permanece disponível para conferência complementar.
+
+O extrator específico aceita aviso de contrato com um único objeto e homologação
+com valor global e modalidade confiáveis. Não soma itens nem transforma aditivos,
+reajustes, prorrogações, alterações contratuais, autorizações, justificativas,
+atas ou registros de preços e blocos ambíguos em nova contratação. Fornecedor ou
+CNPJ ausente permanece não identificado. Republicações só são deduplicadas quando
+o documento posterior as declara e processo, CNPJ, modalidade e valor coincidem;
+todas as publicações continuam rastreadas.
+
+Um CNPJ publicado com dígito verificador inconsistente foi preservado como na
+fonte e marcado com `cnpj_valido: false`. Não é corrigido por suposição nem
+removido silenciosamente; a conferência deve ser feita no documento oficial.
+
+Para reproduzir o recorte a partir dos textos e metadados já baixados:
+
+```bash
+python tools/processar_curitiba_anual.py \
+  --cache /caminho/cache-qd/4106902 \
+  --saida /caminho/dados-piloto-confiavel
+```
+
+O processador confere quantidade, período e SHA-256 dos textos antes de gerar
+`contratacoes-4106902.jsonl` e `cobertura-4106902.json`, com método, integridade,
+fontes e limitações. Os identificadores `CTBA-*` são técnicos, não códigos
+oficiais dos atos.
+
 ## Pipeline
 
 A coleta diária (`python -m radar.agendador`) roda o pipeline completo:
 diários → extração (regex + IA opcional) → detecção de anomalias sobre o
 histórico → texto de alerta. Contratações ficam em `dados/contratacoes-*.jsonl`
 (sem duplicar) e alertas já enviados não repetem — o cron é idempotente.
+
+## Testes de regressão
+
+Os 30 testes usam amostras locais, sem rede nem serviços externos:
+
+```bash
+PYTHONPATH=/caminho/colosso-core:. bash -c \
+  'for t in tests/test_radar.py tests/test_extrator_pr.py tests/test_pipeline.py tests/test_agendador.py tests/test_curitiba.py; do python "$t" || exit 1; done'
+```
+
+Cobrem extração, valores globais, exclusões, CNPJ (inclusive o caso-limite de
+resto zero), deduplicação, fontes, paginação, pipeline e agendamento.
 
 ## Atenção aos valores legais
 

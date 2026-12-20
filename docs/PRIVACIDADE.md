@@ -1,9 +1,10 @@
 # Privacidade e LGPD — Radar Municipal
 
 O radar trabalha com **dados públicos** (diários oficiais). Mesmo assim a LGPD
-se aplica em dois pontos: os diários contêm **nomes de pessoas** (servidores
-nomeados, sócios de empresas) e o bot guarda o **telefone de quem assina os
-alertas**.
+se aplica porque os documentos podem conter **nomes de pessoas**. O site
+estático não tem assinantes nem coleta telefone; o bot opcional de alertas,
+quando implantado, guarda somente o identificador protegido do telefone de
+quem consente em assinar.
 
 ## 1. Aviso de privacidade — pronto para colar no bot
 
@@ -24,11 +25,25 @@ alertas**.
 - **Regra de proteção**: alertas citam **empresa e CNPJ**, nunca o nome de
   sócio pessoa física. Anomalia vira pergunta, não acusação — isso protege
   as pessoas e protege quem opera o radar.
+- **Minimização no painel**: os registros estruturados guardam somente os campos
+  necessários à fiscalização — ato, data, edição, processo, modalidade, objeto,
+  valor, organização fornecedora/CNPJ quando identificados e links da fonte.
+  Não extraímos signatários, sócios, CPF, e-mail ou telefone dos diários. Na
+  auditoria do recorte anual de Curitiba, esses três últimos tipos não aparecem
+  nos campos estruturados.
+- **Acesso à fonte**: o painel aponta para os documentos oficiais sem republicar
+  seus textos integrais nem criar perfis de pessoas. Divergências são sinalizadas
+  e corrigidas pela fonte, nunca por suposição ou exclusão silenciosa.
+- **Site e bot são separados**: o site estático não possui cadastro, assinatura,
+  cookies de rastreamento ou base de titulares. Consentimento, HMAC e os comandos
+  abaixo dizem respeito apenas ao bot opcional.
 - Se um jornalista usa o radar em trabalho jornalístico, vale a exceção do
   art. 4º, II, "a" — mas a regra "pergunta, não acusação" continua valendo.
 
 ## 3. Checklist LGPD de implantação
 
+- [ ] Site estático sem cadastro, rastreadores ou dados brutos de diários
+- [ ] Registros estruturados sem CPF, e-mail, telefone ou nomes de signatários
 - [ ] Alertas sempre por empresa/CNPJ — revisar qualquer regra nova que cite pessoas
 - [ ] Telefone dos assinantes em HMAC (`AUDIT_HMAC_KEY` longa e secreta)
 - [ ] Textos de diários guardados têm prazo de descarte (sugestão: 90 dias;
@@ -44,10 +59,10 @@ alertas**.
 |---|---|
 | Quem responde (controlador) | [Nome do coletivo/observatório] |
 | Contato do encarregado | [e-mail] |
-| O que se coleta | Telefone dos assinantes (em código); dados públicos de diários oficiais |
-| Dado sensível? | Não por regra. Diários podem conter dados pessoais de terceiros |
+| O que se coleta | Site: nenhum dado de visitante. Bot opcional: telefone do assinante em HMAC. Motor: campos públicos mínimos de contratações e organizações |
+| Dado sensível? | Não por regra. Diários podem conter dados pessoais de terceiros, não reproduzidos nos campos estruturados |
 | Para quê | Enviar alertas; controle social de contratações públicas |
-| Base legal | Consentimento (assinantes); legítimo interesse documentado (diários) |
+| Base legal | Site: não coleta dados pessoais de visitantes. Bot: consentimento. Motor: legítimo interesse documentado para controle social |
 | Onde fica | Servidor do coletivo |
 | Compartilha? | Alertas são públicos por natureza; base bruta, não |
 | Quanto tempo | Telefone: até a pessoa sair. Diários: [90 dias] |
