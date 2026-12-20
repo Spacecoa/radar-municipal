@@ -25,6 +25,7 @@ class FonteQueridoDiario:
         diarios = coletor.buscar_diarios(codigo_ibge, dias)
         return [{"data": d.get("date"), "url": d.get("url"),
                  "txt_url": d.get("txt_url"),
+                 "numero_edicao": d.get("edition") or d.get("edition_number"),
                  "municipio_ibge": codigo_ibge, "fonte": self.nome}
                 for d in diarios]
 

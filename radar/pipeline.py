@@ -17,6 +17,7 @@ from pathlib import Path
 
 from radar import anomalias, alertas
 from radar.extrator import extrair_contratacoes_amp
+from radar.extrator_curitiba import extrair_contratacoes_curitiba
 from radar.extrator_llm import extrair_contratacoes_v2
 
 DADOS = Path(os.getenv("RADAR_DADOS", "dados"))
@@ -85,6 +86,9 @@ def processar_municipio(codigo_ibge: str, diarios: list[dict],
             continue
         if d.get("fonte") == "agregador-pr":
             cs = extrair_contratacoes_amp(
+                texto, d.get("data", ""), d.get("url", ""), d.get("numero_edicao", ""))
+        elif codigo_ibge == "4106902" and d.get("fonte") == "querido-diario":
+            cs = extrair_contratacoes_curitiba(
                 texto, d.get("data", ""), d.get("url", ""), d.get("numero_edicao", ""))
         else:
             cs = extrair_contratacoes_v2(texto, d.get("data", ""), llm=llm)

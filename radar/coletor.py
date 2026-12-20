@@ -14,23 +14,42 @@ API_URL = os.getenv("QD_API_URL", "https://api.queridodiario.org.br")
 
 
 def buscar_diarios(codigo_ibge: str, dias: int = 7, cliente=None) -> list[dict]:
-    """Lista diários publicados nos últimos `dias` para um município.
+    """Lista todos os diários do período, paginando e ordenando localmente.
 
-    Retorna [{date, url, territory_id, edition_number, ...}].
-    `cliente` injetável para testes (mock do httpx).
+    A API pode falhar com ``sort_by`` e com páginas grandes; 50 itens por
+    resposta evita depender desses comportamentos. A URL identifica o PDF e
+    impede duplicidade quando uma página é repetida.
     """
     cliente = cliente or httpx
-    params = {
-        "territory_ids": codigo_ibge,
-        "published_since": (date.today() - timedelta(days=dias)).isoformat(),
-        "size": 100,
-        "sort_by": "descending_date",
-    }
-    r = cliente.get(f"{API_URL}/gazettes", params=params,
-                    timeout=90, follow_redirects=True)
-    r.raise_for_status()
-    dados = r.json()
-    return dados.get("gazettes", [])
+    encontrados = []
+    offset = 0
+    while True:
+        params = {
+            "territory_ids": codigo_ibge,
+            "published_since": (date.today() - timedelta(days=dias)).isoformat(),
+            "size": 50,
+            "offset": offset,
+        }
+        r = cliente.get(f"{API_URL}/gazettes", params=params,
+                        timeout=90, follow_redirects=True)
+        r.raise_for_status()
+        dados = r.json()
+        pagina = dados.get("gazettes", [])
+        if not pagina:
+            break
+        encontrados.extend(pagina)
+        offset += len(pagina)
+        total = int(dados.get("total_gazettes") or len(encontrados))
+        if offset >= total:
+            break
+
+    unicos = {}
+    for d in encontrados:
+        chave = d.get("url") or (d.get("date"), d.get("edition"), d.get("txt_url"))
+        unicos[chave] = d
+    return sorted(unicos.values(),
+                  key=lambda d: (d.get("date") or "", d.get("url") or ""),
+                  reverse=True)
 
 
 def baixar_texto(diario: dict, cliente=None) -> str:
