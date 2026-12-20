@@ -45,7 +45,7 @@ def teste_processar_dedup_e_idempotente():
     r1 = pipeline.processar_municipio("4105805", diarios, baixar,
                                       "Colombo", dados=DADOS_TESTE)
     assert r1["n_contratacoes_novas"] == 2, r1
-    assert r1["n_anomalias"] == 2, "fracionamento + concentração esperados"
+    assert r1["n_anomalias"] == 1, "só fracionamento (amostra pequena não dispara concentração)"
     assert "PERGUNTA" in r1["texto_alerta"]
 
     # Roda de novo com o mesmo diário: nada novo entra, alerta não repete
@@ -64,7 +64,34 @@ def teste_fatia_municipio():
     assert "180.000" in paranagua
     assert fatia_municipio(EDICAO_AMP, "Londrina") == "", \
         "município ausente: retornar vazio, nunca inventar"
-    print("OK  fontes: fatia da edição AMP por município")
+    # menção solta ao nome no ato de OUTRO município não pode abrir seção
+    texto_mencao = ("PREFEITURA MUNICIPAL DE MANDAGUARI\n"
+                    "Contrato com firma de Paranaguá/PR. Valor: R$ 12.350,00.\n"
+                    "PREFEITURA MUNICIPAL DE COLOMBO\n"
+                    "Dispensa de licitação. Valor: R$ 58.900,00.")
+    fatia = fatia_municipio(texto_mencao, "Paranaguá")
+    assert fatia == "", "menção no texto alheio não pode virar seção do município"
+    col = fatia_municipio(texto_mencao, "Colombo")
+    assert "58.900" in col and "Mandaguari" not in col
+    print("OK  fontes: fatia por cabeçalho oficial (menção solta ignorada)")
+
+
+def teste_concentracao_antirruido():
+    from radar import anomalias
+    uma = [{"cnpj": "11.111.111/0001-11", "valor": 500_000.0,
+            "modalidade": "dispensa", "data_diario": "2026-12-18"}]
+    assert anomalias.concentracao(uma) == [], "1 contratação = 100% é trivial"
+    mesmo_cnpj = [dict(c, valor=200_000.0) for c in uma * 3]
+    assert anomalias.concentracao(mesmo_cnpj) == [], "1 fornecedor só = 100% trivial"
+    dois = [
+        {"cnpj": "11.111.111/0001-11", "valor": 300_000.0, "modalidade": "dispensa"},
+        {"cnpj": "11.111.111/0001-11", "valor": 200_000.0, "modalidade": "dispensa"},
+        {"cnpj": "22.222.222/0001-22", "valor": 50_000.0, "modalidade": "pregão"},
+    ]
+    alertas = anomalias.concentracao(dois)
+    assert len(alertas) == 1 and alertas[0]["cnpj"].startswith("11."), \
+        "com amostra válida, concentração deve ser detectada"
+    print("OK  anomalias: concentração sem alerta trivial de 100%")
 
 
 def teste_municipios_sem_diario():
@@ -78,6 +105,7 @@ def teste_municipios_sem_diario():
 if __name__ == "__main__":
     teste_processar_dedup_e_idempotente()
     teste_fatia_municipio()
+    teste_concentracao_antirruido()
     teste_municipios_sem_diario()
     limpar()
     print("\nTodos os testes do pipeline passaram.")
