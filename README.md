@@ -141,6 +141,30 @@ O downloader grava com verificação pós-escrita (relê e confere o hash), é
 resumível e marca dias sem edição para não reconsultá-los. PDFs e textos ficam
 no cache local (fora do git).
 
+## Emendas parlamentares federais (CGU)
+
+Complemento vindo do projeto irmão
+[emendas-rastreaveis](https://github.com/Spacecoa/emendas-rastreaveis): as
+emendas federais com destino aos municípios do piloto, do arquivo único de
+dados abertos da CGU (Portal da Transparência). O processador filtra **somente
+pela coluna Código Município IBGE** — localidade de texto livre sem código
+nunca é atribuída por suposição — e grava `emendas-<ibge>.jsonl` +
+`emendas-cobertura.json` (fonte, data, SHA-256 do arquivo, método e
+limitações). População do Censo 2022 (IBGE, SIDRA 9514) acompanha a cobertura
+para o indicador de pagamento por habitante.
+
+```bash
+curl -fL -o /tmp/EmendasParlamentares.zip \
+  https://dadosabertos-download.cgu.gov.br/PortalDaTransparencia/saida/emendas-parlamentares/EmendasParlamentares.zip
+unzip -p /tmp/EmendasParlamentares.zip EmendasParlamentares.csv > /tmp/EmendasParlamentares.csv
+python tools/processar_emendas_cgu.py --csv /tmp/EmendasParlamentares.csv --saida dados
+```
+
+Recorte de 26/12/2026 (95.239 linhas no arquivo): Curitiba 83 emendas,
+Umuarama 33, Colombo 11, Paranaguá 5. **Execução financeira não comprova a
+entrega física do objeto** — o painel trata cada emenda como pergunta, nunca
+como conclusão. Dotação e autorizado aguardam integração SIOP.
+
 ## Pipeline
 
 A coleta diária (`python -m radar.agendador`) roda o pipeline completo:
