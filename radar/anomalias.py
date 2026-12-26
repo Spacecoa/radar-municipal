@@ -52,7 +52,10 @@ def concentracao(contratacoes: list[dict], limiar: float = 0.5,
             por_cnpj[c["cnpj"]] += c["valor"]
     if len(por_cnpj) < 2:
         return []
-    total = sum(por_cnpj.values())
+    # O denominador é o total do período, não só o valor com CNPJ: senão um
+    # fornecedor pequeno parece concentrar quase tudo quando a maioria dos
+    # atos não tem CNPJ extraído (caso real: 90 mil viravam "85%" de 8,6 mi).
+    total = sum(c["valor"] for c in contratacoes)
     if total < min_total:
         return []
     return [

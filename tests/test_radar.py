@@ -74,9 +74,29 @@ def teste_alertas(a):
     print("OK  alertas: resumo com disclaimer e caso sem anomalias")
 
 
+def teste_anomalia_concentracao_denominador_real():
+    """Regressão 2026-12-21 (caso real de Paranaguá): um fornecedor com CNPJ
+    não pode parecer concentrar quase tudo quando a maioria dos atos não tem
+    CNPJ extraído — o denominador é o total do período."""
+    cs = [
+        {"valor": 90_000, "cnpj": "11.266.487/0001-75",
+         "modalidade": "dispensa de licitação", "data_diario": "2026-01-10"},
+        {"valor": 20_000, "cnpj": "22.987.654/0001-00",
+         "modalidade": "pregão eletrônico", "data_diario": "2026-02-10"},
+        {"valor": 500_000, "cnpj": None,
+         "modalidade": "pregão eletrônico", "data_diario": "2026-03-10"},
+        {"valor": 8_028_222.61, "cnpj": None,
+         "modalidade": "pregão eletrônico", "data_diario": "2026-04-10"},
+    ]
+    a = anomalias.concentracao(cs)
+    assert not a, f"falso positivo de concentração: {a}"
+    print("OK  anomalias: denominador real elimina o falso 85%")
+
+
 if __name__ == "__main__":
     teste_coletor()
     cs = teste_extrator()
     a = teste_anomalias(cs)
     teste_alertas(a)
+    teste_anomalia_concentracao_denominador_real()
     print("\nTodos os testes do radar passaram.")

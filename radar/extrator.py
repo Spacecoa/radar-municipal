@@ -94,6 +94,33 @@ def _valor_conclusivo(ato: str) -> tuple[float | None, str]:
     return None, ""
 
 
+# Rótulos que delimitam o nome da contratada quando vazam para a captura.
+_ROTULOS_VAZADOS = re.compile(
+    r"[-–.,\s]*(?:CNPJ\b|OBJETO\s*:|VALOR\b|EMPRESA\b|LOTE\b|VIG[ÊE]NCIA\b|PRAZO\b)"
+    r"|\s+\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}", re.I)
+_SUFIXO_SOCIETARIO = re.compile(
+    r"\b(?:LTDA|S\.?\s?A\.?|EIRELI|MEI?\b|EPP|S/?C)\b\.?", re.I)
+
+
+def _limpa_nome(nome: str) -> str | None:
+    """Corta do nome da contratada o que é campo seguinte, não nome.
+
+    Casos reais (dez/2026): "NORDICA VEICULOS S.A.CNPJ. 77.9..." (CNPJ colado),
+    "COMERCIAL VANGUARDEIRA EIRELI,CNPJ. ...", "A PAGINA ... LTDA– 01.795..."
+    (número de CNPJ sem o rótulo) e texto cirílico corrompido da fonte após
+    "LTDA - ". O sufixo societário só corta quando o resto não parece nome.
+    """
+    corte = _ROTULOS_VAZADOS.search(nome)
+    if corte:
+        nome = nome[:corte.start()]
+    suf = _SUFIXO_SOCIETARIO.search(nome)
+    if suf:
+        resto = nome[suf.end():].strip(" .,:;-–")
+        if re.search(r"\d|:|CNPJ|OBJETO|VALOR|EMPRESA|LOTE|PRAZO", resto, re.I):
+            nome = nome[:suf.end()]
+    return nome.strip(" :;,-–")[:200] or None
+
+
 def _campo_contratada(ato: str) -> tuple[str | None, str | None]:
     """Busca fornecedor/CNPJ só depois de marcador da contratada/vencedora."""
     marcador = None
@@ -109,12 +136,15 @@ def _campo_contratada(ato: str) -> tuple[str | None, str | None]:
     nome = re.search(r"Razão social\s*:\s*(.+?)(?:\s+CNPJ\s*:|\s+Endereço\s*:|$)",
                      trecho, re.I)
     if not nome:
+        # Sem CNPJ após o nome, o fallback anterior capturava até o fim do
+        # trecho e engolia o OBJETO. Para no próximo rótulo de campo.
         nome = re.search(r"(?:Licitante\s+)?Contratad[ao]\s*:\s*(.+?)"
-                         r"(?:\s+-?\s*CNPJ\b|$)", trecho, re.I)
+                         r"(?:\s+-?\s*CNPJ\b|\s+OBJETO\s*:|\s+VALOR\b|"
+                         r"\s+CONTRATANTE\b|\s+VIG[ÊE]NCIA\b|$)", trecho, re.I)
     if not nome and "VENCEDOR" in marcador.group(0).upper():
         nome = re.search(r"VENCEDOR[AO]?\s*:\s*(.+?)(?:\s+com\s+(?:os|as)\b|"
                          r"\s+para\s+o\s+item\b|\s+no\s+valor\s+total|\s+CNPJ\b|$)", trecho, re.I)
-    return (nome.group(1).strip(" :;,-–")[:200] if nome else None,
+    return (_limpa_nome(nome.group(1)) if nome else None,
             cnpj.group(0) if cnpj else None)
 
 

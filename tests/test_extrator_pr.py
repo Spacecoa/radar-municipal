@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from radar.extrator_llm import extrair_contratacoes_v2, _bloco_ambiguo
-from radar.extrator import extrair_contratacoes_amp
+from radar.extrator import extrair_contratacoes_amp, _campo_contratada
 from radar.municipios_pr import listar, PREFIXO_UF_PR
 
 # Amostra no estilo de diários municipais paranaenses (texto corrido + tabela)
@@ -153,6 +153,45 @@ def teste_amp_rejeita_ambiguo_e_errata():
     print("OK  AMP: só atos conclusivos entram; potenciais e ambíguos ficam fora")
 
 
+def teste_amp_contratada_sem_cnpj_nao_engole_objeto():
+    """Regressão 2026-12-21 (ato real 42A38125, Paranaguá): sem CNPJ após o
+    nome da contratada, o fallback não pode capturar o texto do OBJETO."""
+    ato = """EXTRATO DO CONTRATO Nº 04/2026
+    MODALIDADE: Pregão Eletrônico nº 011/2025.
+    CONTRATANTE: CÂMARA MUNICIPAL DE PARANAGUÁ.
+    CONTRATADA: HERA LICITA LTDA.
+    OBJETO: Contratação de empresa especializada para fornecimento de itens.
+    VALOR TOTAL: R$ 4.647,36
+    Código Identificador:AAAA1111"""
+    cs = extrair_contratacoes_amp(ato)
+    assert len(cs) == 1, cs
+    assert cs[0]["fornecedor"] == "HERA LICITA LTDA.", cs[0]["fornecedor"]
+    assert cs[0]["valor"] == 4647.36
+    print("OK  AMP: contratada sem CNPJ não engole o objeto")
+
+
+def teste_amp_limpa_nome_casos_reais():
+    """Regressão 2026-12-21: vazamentos reais do recorte anual da AMP."""
+    casos = [
+        ("CONTRATADA: A PAGINA DISTRIBUIDORA DE LIVROS LTDA– 01.795.809/0001-10. VALOR TOTAL: R$ 1.042.570,00",
+         "A PAGINA DISTRIBUIDORA DE LIVROS LTDA"),
+        ("CONTRATADA: NORDICA VEICULOS S.A.CNPJ. 77.997.187/0001-74 VALOR: R$ 650.000,00",
+         "NORDICA VEICULOS S.A"),
+        ("CONTRATADA: COMERCIAL VANGUARDEIRA EIRELI,CNPJ. 10.942.831/0001-36 Lote: 02 - Valor R$ 9.492,00",
+         "COMERCIAL VANGUARDEIRA EIRELI"),
+        ("CONTRATADA: PONTOTECH COMERCIO E DESENVOLVIMENTO DE SOFTWARE LTDA - MЕ ОВЈЕТО: Contratação de empresa",
+         "PONTOTECH COMERCIO E DESENVOLVIMENTO DE SOFTWARE LTDA"),
+        ("CONTRATADA: INSTITUTO NEGÓCIOS PÚBLICOS DO BRASIL ESTUDOS E PESQUISAS NA ADMINISTRAÇÃO PÚBLICA LTDA.",
+         "INSTITUTO NEGÓCIOS PÚBLICOS DO BRASIL ESTUDOS E PESQUISAS NA ADMINISTRAÇÃO PÚBLICA LTDA."),
+        ("CONTRATADA: ABNE DE ARRUDA MAIA. OBJETO: serviços.",
+         "ABNE DE ARRUDA MAIA."),
+    ]
+    for trecho, esperado in casos:
+        nome, _ = _campo_contratada(trecho)
+        assert nome == esperado, (trecho[:40], nome, esperado)
+    print("OK  AMP: limpeza do nome da contratada (6 casos reais)")
+
+
 if __name__ == "__main__":
     teste_municipios_pr()
     teste_bloco_ambiguo()
@@ -162,4 +201,6 @@ if __name__ == "__main__":
     teste_amp_contrato_sem_misturar_contratante()
     teste_amp_homologacao_consolidada()
     teste_amp_rejeita_ambiguo_e_errata()
+    teste_amp_contratada_sem_cnpj_nao_engole_objeto()
+    teste_amp_limpa_nome_casos_reais()
     print("\nTodos os testes da fase 2 passaram.")

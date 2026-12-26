@@ -112,6 +112,35 @@ O processador confere quantidade, período e SHA-256 dos textos antes de gerar
 fontes e limitações. Os identificadores `CTBA-*` são técnicos, não códigos
 oficiais dos atos.
 
+## Recorte anual verificado da AMP (Colombo, Paranaguá e Umuarama)
+
+O recorte de **18/12/2025 a 17/12/2026** (mesma janela de 365 dias de Curitiba)
+cobre **251 edições** da AMP, baixadas uma única vez para os três municípios —
+não há dia faltante na janela; 114 dias sem edição são fins de semana e
+feriados. Resultado, após deduplicação de republicações pelo par
+(Código Identificador, valor):
+
+- **Colombo:** 111 atos conclusivos, R$ 183.295.980,97 — seção própria em
+  241 das 251 edições;
+- **Paranaguá:** 43 atos, R$ 8.638.222,61 — seção em 242 edições;
+- **Umuarama:** 20 atos, R$ 3.590.783,27 — seção em 193 edições.
+
+Verificações: a sobreposição 06/11–17/12/2026 reproduz exatamente os atos do
+recorte anterior já validado (edição de 18/12/2026 fica de fora por estar fora
+da janela), o SHA-256 de cada PDF é conferido na leitura e amostras aleatórias
+de atos foram checadas contra o texto-fonte. Para reproduzir:
+
+```bash
+python tools/baixar_amp_anual.py --inicio 2025-12-18 --fim 2026-12-17 \
+  --cache dados/cache-amp
+python tools/processar_amp_anual.py --cache dados/cache-amp \
+  --saida dados --inicio 2025-12-18 --fim 2026-12-17
+```
+
+O downloader grava com verificação pós-escrita (relê e confere o hash), é
+resumível e marca dias sem edição para não reconsultá-los. PDFs e textos ficam
+no cache local (fora do git).
+
 ## Pipeline
 
 A coleta diária (`python -m radar.agendador`) roda o pipeline completo:
@@ -121,7 +150,7 @@ histórico → texto de alerta. Contratações ficam em `dados/contratacoes-*.js
 
 ## Testes de regressão
 
-Os 30 testes usam amostras locais, sem rede nem serviços externos:
+Os 32 testes usam amostras locais, sem rede nem serviços externos:
 
 ```bash
 PYTHONPATH=/caminho/colosso-core:. bash -c \
