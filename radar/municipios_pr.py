@@ -19,7 +19,7 @@ MUNICIPIOS_PR = {
     "4104808": "Cascavel",             # Oeste
     "4127700": "Toledo",               # Oeste
     "4108304": "Foz do Iguaçu",        # Oeste fronteira
-    "4118209": "Paranaguá",            # Litoral
+    "4118204": "Paranaguá",            # Litoral
 }
 
 # Todos os municípios do PR têm código IBGE começando com "41".

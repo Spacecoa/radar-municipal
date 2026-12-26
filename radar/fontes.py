@@ -57,7 +57,7 @@ class FonteAgregadorPR:
     # Confirmados na listagem pública do sistema em 2026-12-20. Ampliar no piloto.
     ENTIDADES = {
         "4105805": {"entidade": "8887", "nome": "Colombo"},
-        "4118209": {"entidade": "16026", "nome": "Paranaguá"},
+        "4118204": {"entidade": "16026", "nome": "Paranaguá"},
         "4128104": {"entidade": "14275", "nome": "Umuarama"},
     }
 
