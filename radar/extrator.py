@@ -206,3 +206,4 @@ def extrair_contratacoes_amp(texto_diario: str, data_diario: str = "",
             "fonte_extracao": "amp-alta-confianca",
         })
     return contratacoes
+
